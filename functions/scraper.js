@@ -67,4 +67,55 @@ async function getPersonData(cedula) {
     }
 }
 
-module.exports = { getPersonData };
+async function translateText(text) {
+    let browser;
+    try {
+        browser = await puppeteer.launch({
+            headless: "new",
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-gpu'
+            ]
+        });
+        const page = await browser.newPage();
+
+        // 1. Visit Google Translate
+        await page.goto('https://translate.google.com/?hl=es&sl=es&tl=en&op=translate', {
+            waitUntil: 'networkidle2',
+            timeout: 60000
+        });
+
+        // 2. Type text into the source textarea
+        // Using the selector identified in research
+        await page.waitForSelector('textarea.er8xn');
+        await page.type('textarea.er8xn', text);
+
+        // 3. Wait for translation to appear
+        // Google Translate updates the output area dynamically
+        await page.waitForSelector('span.ryNqvb');
+
+        // 4. Extract translated segments
+        const translatedText = await page.evaluate(() => {
+            const segments = Array.from(document.querySelectorAll('span.ryNqvb'));
+            return segments.map(s => s.textContent).join(' ');
+        });
+
+        return {
+            originalText: text,
+            translatedText: translatedText
+        };
+    } catch (error) {
+        console.error('Error during translation:', error);
+        return {
+            error: error.message
+        };
+    } finally {
+        if (browser) {
+            await browser.close();
+        }
+    }
+}
+
+module.exports = { getPersonData, translateText };

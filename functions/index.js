@@ -3,7 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const swaggerUi = require("swagger-ui-express");
 const swaggerJsdoc = require("swagger-jsdoc");
-const { getPersonData } = require("./scraper");
+const { getPersonData, translateText } = require("./scraper");
 
 const app = express();
 
@@ -16,13 +16,12 @@ const swaggerOptions = {
     definition: {
         openapi: '3.0.0',
         info: {
-            title: 'Person Verification API',
-            version: '1.0.0',
-            description: 'API to verify person data from TSE Costa Rica',
+            title: 'Multi-Utility API',
+            version: '1.1.0',
+            description: 'API to verify person data from TSE Costa Rica and translate text via Google Translate',
         },
-        // We leave servers empty or dynamic for Cloud Functions
     },
-    apis: [__filename], // Path to the API docs (this file)
+    apis: [__filename],
 };
 
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
@@ -32,6 +31,7 @@ const swaggerDocs = swaggerJsdoc(swaggerOptions);
  * /verify:
  *   get:
  *     summary: Verify person by ID (cedula)
+ *     tags: [Verification]
  *     parameters:
  *       - in: query
  *         name: cedula
@@ -44,6 +44,7 @@ const swaggerDocs = swaggerJsdoc(swaggerOptions);
  *         description: Person data found
  *   post:
  *     summary: Verify person by ID (cedula)
+ *     tags: [Verification]
  *     requestBody:
  *       required: true
  *       content:
@@ -79,6 +80,57 @@ app.all('/verify', async (req, res) => {
     } catch (error) {
         res.status(500).json({
             "person-found": false,
+            "error": error.message
+        });
+    }
+});
+
+/**
+ * @openapi
+ * /translate:
+ *   get:
+ *     summary: Translate text from Spanish to English
+ *     tags: [Translation]
+ *     parameters:
+ *       - in: query
+ *         name: text
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: The text to translate
+ *     responses:
+ *       200:
+ *         description: Translated text
+ *   post:
+ *     summary: Translate text from Spanish to English
+ *     tags: [Translation]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               text:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Translated text
+ */
+app.all('/translate', async (req, res) => {
+    const text = req.query.text || req.body.text;
+
+    if (!text) {
+        return res.status(400).json({
+            "error": "Text is required"
+        });
+    }
+
+    try {
+        const result = await translateText(text);
+        res.json(result);
+    } catch (error) {
+        res.status(500).json({
             "error": error.message
         });
     }
